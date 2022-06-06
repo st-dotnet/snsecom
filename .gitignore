@@ -1,2 +1,4 @@
 /SNS.ECommerce/bin
 /SNS.ECommerce/obj
+config.bat
+node_modules
