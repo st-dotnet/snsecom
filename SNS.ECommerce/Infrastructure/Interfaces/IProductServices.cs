@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
 using SNS.ECommerce.Web.Models;
-using System;
 using System.Collections.Generic;
 
 namespace SNS.ECommerce.Infrastructure.Interfaces
@@ -14,15 +13,13 @@ namespace SNS.ECommerce.Infrastructure.Interfaces
         ProductModel GetProductById(int id);
 
         //Upload csv file
+        //public bool UploadCSVFile(IFormFile postedFile);
         bool UploadCSVFile(IFormFile file);
 
         //Update product by id
         bool UpdateProductById(ProductModel model);
 
-        //delete product by id
-        bool DeleteProducts(int Id);
-
-        //Add product
-        bool AddProduct(ProductModel productModel);
+        //Delete Product by id
+        bool DeleteProductById(int id);      
     }
 }

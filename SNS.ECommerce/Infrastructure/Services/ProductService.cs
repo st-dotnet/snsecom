@@ -1,22 +1,24 @@
-﻿using Microsoft.AspNetCore.Http;
-using OfficeOpenXml;
+﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using SNS.ECommerce.Data;
 using SNS.ECommerce.Infrastructure.Interfaces;
 using SNS.ECommerce.Web.Models;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
-
 
 namespace SNS.ECommerce.Infrastructure.Services
 {
     public class ProductService : IProductServices
     {
         private readonly ApplicationContext _dbContext;
-        public ProductService(ApplicationContext dbContext)
+        private IHostingEnvironment _Environment;
+        public ProductService(ApplicationContext dbContext, IHostingEnvironment Environment)
         {
             _dbContext = dbContext;
+            _Environment = Environment;
         }
         #region Public Methods
 
@@ -36,46 +38,41 @@ namespace SNS.ECommerce.Infrastructure.Services
             }
         }
 
-        /// <summary>
-        /// Upload XLSX File
-        /// </summary>
-        /// <param name="file"></param>
-        /// <returns></returns>
         public bool UploadCSVFile(IFormFile file)
         {
-            try
+            List<ProductModel> data = new();
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+            using (var stream = new MemoryStream())
             {
-                List<ProductModel> productsList = new();
-                System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-                using (var stream = new MemoryStream())
+                file.CopyTo(stream);
+                stream.Position = 0;
+                using (var fileStream = file.OpenReadStream())
+                using (var reader = new StreamReader(fileStream))
                 {
-                    file.CopyTo(stream);
-                    stream.Position = 0;
-                    ExcelPackage.LicenseContext = OfficeOpenXml.LicenseContext.NonCommercial;
-                    using ExcelPackage package = new(stream);
-                    ExcelWorksheet workSheet = package.Workbook.Worksheets.FirstOrDefault();
-                    int totalRows = workSheet.Dimension.Rows;
-                    for (int i = 2; i <= totalRows; i++)
+                    reader.ReadLine();
+                    string row;
+                    while ((row = reader.ReadLine()) != null)
                     {
-                        productsList.Add(new ProductModel
+                        if (row != "")
                         {
-                            SKU = workSheet.Cells[i, 1].Value.ToString(),
-                            Price = workSheet.Cells[i, 2].Value.ToString(),
-                            Quantity = Convert.ToInt32(workSheet.Cells[i, 3].Value),
-                            ShowAvailability = Convert.ToBoolean(workSheet.Cells[i, 4].Value),
-                            Description = workSheet.Cells[i, 5].Value.ToString()
-                        });
+                            string[] rowData = row.Split(',');
+                            data.Add(new ProductModel
+                            {
+                                SKU = rowData[0].ToString(),
+                                Price = rowData[1].ToString(),
+                                Quantity = Convert.ToInt32(rowData[2]),
+                                Description = rowData[4].ToString()
+                            });
+                        }
+                        
                     }
-                    _dbContext.Products.AddRange(productsList);
-                    _dbContext.SaveChanges();
                 }
-                return true;
+                _dbContext.Products.AddRange(data);
+                _dbContext.SaveChanges();
             }
-            catch (Exception ex)
-            {
-                throw new Exception(ex.Message);
-            }
+            return true;
         }
+
 
         /// <summary>
         /// Get product by id
@@ -113,48 +110,33 @@ namespace SNS.ECommerce.Infrastructure.Services
             }
         }
 
-        public bool DeleteProducts(int Id)
-        {
-            try
-            {
-                var data = _dbContext.Products.Where(x => x.ProductId == Id).FirstOrDefault();
-                if (data == null)
-                    throw new NullReferenceException();
-                _dbContext.Products.Remove(data);
-                _dbContext.SaveChanges();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception(ex.Message);
-            }
-        }
-
-
         /// <summary>
-        /// Add Products
+        /// Delete product by id
         /// </summary>
-        /// <param name="productModel"></param>
+        /// <param name="id"></param>
         /// <returns></returns>
-        public bool AddProduct(ProductModel productModel)
+        public bool DeleteProductById(int id)
         {
             try
             {
-                _dbContext.Products.Add(productModel);
-                _dbContext.SaveChanges();
-                return true;
+                var product = _dbContext.Products.Where(x => x.ProductId == id).FirstOrDefault();
+                if (product != null)
+                {
+                    _dbContext.Products.Remove(product);
+                    _dbContext.SaveChanges();
+                    return true;
+                }
+                return false;
             }
             catch (Exception ex)
             {
-                throw new Exception(ex.Message);
+                throw new Exception(ex.Message); ;
             }
+
         }
 
-
         #endregion
 
-        #region Private methods
-
-        #endregion
+       
     }
 }

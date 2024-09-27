@@ -11,6 +11,12 @@ using System;
 using Microsoft.Extensions.FileProviders;
 using System.IO;
 using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using AspNetCoreHero.ToastNotification;
+using AspNetCoreHero.ToastNotification.Extensions;
+using SNS.ECommerce.Infrastructure;
 
 namespace SNS.ECommerce
 {
@@ -29,6 +35,7 @@ namespace SNS.ECommerce
             services.AddControllersWithViews();
             services.AddScoped<IProductServices, ProductService>();
             services.AddScoped<IAccountService, AccountService>();
+            services.AddScoped<ICartService, CartService>();
             services.AddDbContext<ApplicationContext>(options =>
                                      options.UseSqlServer(configuration.GetConnectionString("SNSConnection")));
             services.AddDirectoryBrowser();
@@ -36,11 +43,17 @@ namespace SNS.ECommerce
             {
                 options.PageViewLocationFormats.Add("~/Views/Shared/_Layout.cshtml" + RazorViewEngine.ViewExtension);
             });
+
+            services.TryAddSingleton<IHttpContextAccessor, HttpContextAccessor>();
+            services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
+            services.AddNotyf(config => { config.DurationInSeconds = 10; config.IsDismissable = true; config.Position = NotyfPosition.BottomRight; });
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
-        public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+        public void Configure(IApplicationBuilder app, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor)
         {
+            ServiceLocator.Register(httpContextAccessor);
+
             if (env.IsDevelopment())
             {
                 app.UseDeveloperExceptionPage();
@@ -49,18 +62,31 @@ namespace SNS.ECommerce
             app.UseRouting();
             app.UseDefaultFiles();
             app.UseStaticFiles();
+            app.UseNotyf();
             app.UseStaticFiles(new StaticFileOptions
             {
                 FileProvider = new PhysicalFileProvider(
-                 Path.Combine(Directory.GetCurrentDirectory(), @"Scripts")),
+                Path.Combine(Directory.GetCurrentDirectory(), @"Scripts")),
                 RequestPath = "/Scripts"
-            }
-);
+            });
+
+            app.UseStaticFiles(new StaticFileOptions()
+            {
+                FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory(), @"Images")),
+                RequestPath = new PathString("/Images")
+            });
+
+            app.UseStaticFiles(new StaticFileOptions()
+            {
+                FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory(), @"Sites")),
+                RequestPath = new PathString("/Sites")
+            });
+
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllerRoute(
                     name: "default",
-                    pattern: "{controller=Product}/{action=Index}/{id?}");
+                    pattern: "{controller=Account}/{action=Index}/{id?}");
             });
         }
     }
